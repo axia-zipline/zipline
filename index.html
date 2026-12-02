@@ -618,6 +618,33 @@
       return hit ? hit.color : '#94A3B8';
     }
 
+    // ドライバーの現在地は絵文字で出す（設定の担当者一覧に「名前:色:絵文字」で人ごとに指定可・無ければ 🚜）。
+    var DEFAULT_OPERATOR_EMOJI = '🚜';
+    function operatorEmoji(name) {
+      var hit = CONFIG_DATA.OPERATORS.filter(function (o) { return o.name === name; })[0];
+      return (hit && hit.emoji) || DEFAULT_OPERATOR_EMOJI;
+    }
+
+    // 絵文字（色つきの丸の上）＋その下に名前。古い位置（3分超）は薄く出す。
+    function operatorIcon(name, fresh) {
+      var label = String(name || '');
+      var w = Math.max(56, label.length * 13 + 16);
+      var cx = w / 2;
+      var xml = function (t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
+      var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="64" viewBox="0 0 ' + w + ' 64">'
+        + '<g opacity="' + (fresh ? 1 : 0.45) + '">'
+        + '<circle cx="' + cx + '" cy="21" r="19" fill="' + operatorColor(name) + '" stroke="#0A0C10" stroke-width="2.5"/>'
+        + '<text x="' + cx + '" y="29" font-size="22" text-anchor="middle">' + xml(operatorEmoji(name)) + '</text>'
+        + '<text x="' + cx + '" y="58" font-size="12" font-weight="700" text-anchor="middle" fill="#0A0C10"'
+        + ' stroke="#FFFFFF" stroke-width="3" paint-order="stroke" font-family="sans-serif">' + xml(label) + '</text>'
+        + '</g></svg>';
+      return {
+        url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg),
+        scaledSize: new google.maps.Size(w, 64),
+        anchor: new google.maps.Point(cx, 21)
+      };
+    }
+
     function statusLabel(code) {
       return code === 'done' ? L.done : (code === 'doing' ? L.doing : L.todo);
     }
@@ -732,15 +759,7 @@
           map: map,
           zIndex: 500,
           title: l.operator + ' 現在地',
-          label: { text: l.operator, color: '#EEF2F7', fontSize: '11px', fontWeight: '700' },
-          icon: {
-            path: google.maps.SymbolPath.FORWARD_CLOSED_ARROW,
-            scale: 8,
-            fillColor: operatorColor(l.operator),
-            fillOpacity: fresh ? 1 : 0.4,
-            strokeColor: '#0A0C10',
-            strokeWeight: 2.5
-          }
+          icon: operatorIcon(l.operator, fresh)
         });
         var mins = Math.max(0, Math.floor((now - l.updatedAtMs) / 60000));
         var when = mins < 1 ? 'たった今' : (mins + '分前');
