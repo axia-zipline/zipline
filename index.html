@@ -625,7 +625,7 @@
       return (hit && hit.emoji) || DEFAULT_OPERATOR_EMOJI;
     }
 
-    // 絵文字（色つきの丸の上）＋その下に名前。古い位置（3分超）は薄く出す。
+    // 絵文字＋その下に名前（v3.6.2 で後ろの色の丸はやめた）。古い位置（3分超）は薄く出す。
     function operatorIcon(name, fresh) {
       var label = String(name || '');
       var w = Math.max(56, label.length * 13 + 16);
@@ -633,8 +633,7 @@
       var xml = function (t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
       var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="64" viewBox="0 0 ' + w + ' 64">'
         + '<g opacity="' + (fresh ? 1 : 0.45) + '">'
-        + '<circle cx="' + cx + '" cy="21" r="19" fill="' + operatorColor(name) + '" stroke="#0A0C10" stroke-width="2.5"/>'
-        + '<text x="' + cx + '" y="29" font-size="22" text-anchor="middle">' + xml(operatorEmoji(name)) + '</text>'
+        + '<text x="' + cx + '" y="32" font-size="30" text-anchor="middle">' + xml(operatorEmoji(name)) + '</text>'
         + '<text x="' + cx + '" y="58" font-size="12" font-weight="700" text-anchor="middle" fill="#0A0C10"'
         + ' stroke="#FFFFFF" stroke-width="3" paint-order="stroke" font-family="sans-serif">' + xml(label) + '</text>'
         + '</g></svg>';
@@ -1059,7 +1058,7 @@
       var p = pinsData.filter(function (x) { return x.id === id; })[0];
       if (!p) return;
       var rows = '';
-      rows += '<div class="detail-row">本日の写真: <b id="todayCount">' + (Number(p.todayUploads) || 0) + '</b> 回</div>';
+      rows += '<div class="detail-row">本日の作業: <b id="todayCount">' + (Number(p.todayUploads) || 0) + '</b> 回</div>';
       if (p.orderStatus) rows += '<div class="detail-row">受注ステータス: <b>' + esc(p.orderStatus) + '</b>' + (isPreOrder(p) ? '（受注前）' : '') + '</div>';
       if (p.address) rows += '<div class="detail-row">所在地: ' + esc(p.address) + '</div>';
       if (p.locCheck === '要確認') rows += '<div class="detail-row" style="color:#FACC15">位置が見つかっていません。「位置を修正」で正しい場所に動かしてください。</div>';
@@ -1359,7 +1358,7 @@
           var links = (u.urls || []).filter(function (x) { return /^https:\/\//.test(x); }).map(function (x, i) {
             return '<a href="' + esc(x) + '" target="_blank" rel="noopener">写真' + (i + 1) + '</a>';
           }).join('');
-          return '<div class="ph-row">' + esc(when) + '　' + esc(u.name) + links + '</div>';
+          return '<div class="ph-row">' + (u.round ? '<b>' + u.round + '回目</b>　' : '') + esc(when) + '　' + esc(u.name) + links + '</div>';
         }
         var html = '<div class="ph-h">今日の写真</div>';
         html += (r.today && r.today.length) ? r.today.map(function (u) { return line(u, false); }).join('') : '<div class="ph-none">まだありません</div>';
