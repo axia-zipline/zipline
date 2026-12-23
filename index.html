@@ -183,6 +183,34 @@
     .photoBtn.busy { opacity: .6; pointer-events: none; }
     .photoBtn input { position: absolute; left: 0; top: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
     #sheet h2 + .actions.primary { margin-top: 4px; }
+    /* 2026-12-22 巡回（スキップ）: 作業写真の下のボタンと、開いたときの入力欄 */
+    .patrolBtn { display: block; width: 100%; margin-top: 8px; padding: 12px; border: 0; border-radius: 13px; font-family: inherit;
+      font-size: 15px; font-weight: 800; color: #08130C; cursor: pointer; background: linear-gradient(135deg, #86EFAC, #22C55E); }
+    .patrolBtn, #patrolBox, #photoMsg { flex: 1 1 100%; box-sizing: border-box; }
+    #patrolBox { margin-top: 8px; padding: 10px; border: 1px solid rgba(34, 197, 94, .5); border-radius: 13px; background: rgba(34, 197, 94, .07); }
+    #patrolBox textarea { width: 100%; min-height: 64px; box-sizing: border-box; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line-2);
+      background: #10151C; color: var(--ink); font-size: 16px; font-family: inherit; resize: vertical; }
+    #patrolBox .pt-photo { position: relative; display: block; margin-top: 8px; padding: 10px; text-align: center; border: 1px dashed var(--line-2);
+      border-radius: 10px; color: var(--ink-2); font-size: 14px; font-weight: 700; cursor: pointer; }
+    #patrolBox .pt-photo input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; font-size: 16px; }
+    #patrolBox .pt-go { display: block; width: 100%; margin-top: 8px; padding: 12px; border: 0; border-radius: 11px; font-family: inherit;
+      font-size: 15px; font-weight: 800; color: #08130C; background: #22C55E; cursor: pointer; }
+    #patrolBox .pt-go:disabled { opacity: .6; }
+    #patrolMsg:empty { display: none; }
+    #patrolMsg { margin-top: 8px; font-size: 13px; font-weight: 700; color: var(--ink-2); }
+    #patrolMsg.err { color: #F87171; }
+    #photoList .ph-note { font-size: 13px; color: #BBF7D0; margin: -2px 0 4px 12px; white-space: pre-wrap; }
+    /* 作業・巡回の記録（物件ごと） */
+    .rec-card { border: 1px solid var(--line); border-radius: 13px; padding: 10px 12px; margin-top: 9px; background: var(--surface-2); }
+    .rec-card .rn { font-weight: 800; font-size: 14.5px; color: var(--ink); }
+    .rec-card .ra { font-size: 12px; color: var(--ink-3); margin-left: 6px; font-weight: 400; }
+    .rec-card .ri { font-size: 13px; color: var(--ink-2); line-height: 1.8; }
+    .rec-card .ri b.w { color: #93C5FD; }
+    .rec-card .ri b.p { color: #4ADE80; }
+    .rec-card .ri a { color: #93C5FD; margin-left: 6px; }
+    .rec-card .rnote { font-size: 13px; color: #BBF7D0; margin: -2px 0 3px 12px; white-space: pre-wrap; }
+    .recBtn { display: block; width: 100%; margin: 4px 0 6px; padding: 10px; border: 1px solid var(--line-2); border-radius: 11px; font-family: inherit;
+      font-size: 13.5px; font-weight: 800; color: var(--ink); background: rgba(255,255,255,.06); cursor: pointer; }
     .detail-row.caution b { color: #FCD34D; }
     .detail-row .none { color: var(--ink-3); }
     .moreBtn { display: block; width: 100%; margin: 8px 0 0; padding: 9px; font-size: 12.5px; font-weight: 700; cursor: pointer;
@@ -654,11 +682,11 @@
 
     function buildLegend() {
       var html = '';
-      [['未アップロード', 0], ['1回目済み', 1], ['2回目済み', 2]].forEach(function (x) {
-        var st = pinStyle(x[1]);
+      [['未アップロード', 0], ['巡回のみ（除雪なし）', 0, 1], ['1回目済み', 1], ['2回目済み', 2]].forEach(function (x) {
+        var st = pinStyle(x[1], x[2]);
         html += '<div class="row"><span class="dot" style="background:' + st.fill + ';border:2px solid ' + st.stroke + ';box-sizing:border-box;width:12px;height:12px"></span>' + x[0] + '</div>';
       });
-      html += '<div class="row note">本日（0:00〜）の写真の回数</div>';
+      html += '<div class="row note">前回の作業終了から後の写真の回数</div>';
       html += '<div class="row note">▲＝現在地</div>';
       $('legend').innerHTML = html;
     }
@@ -887,16 +915,25 @@
 
     // ピンの色＝当日（日本時間 0:00〜）の作業写真アップロード回数。0回=赤／1回=青／2回以上=白（ホワイト地図でも見えるよう濃い縁取り）。
     // 回数はサーバーが数えて todayUploads で返す。
-    function pinStyle(n) {
+    // 2026-12-22: 作業写真が0回でも巡回（スキップ）を記録していれば緑（作業回数には数えない・作業写真があれば青・白が先）。
+    function pinStyle(n, patrol) {
       n = Number(n) || 0;
       if (n >= 2) return { fill: '#FFFFFF', stroke: '#111827', weight: 3.5 };
       if (n === 1) return { fill: '#3B82F6', stroke: '#0A0C10', weight: 2.5 };
+      if (Number(patrol) > 0) return { fill: '#22C55E', stroke: '#0A0C10', weight: 2.5 };
       return { fill: '#EF4444', stroke: '#0A0C10', weight: 2.5 };
+    }
+    // 除雪リストの並び・数え分け: 0=まだ（赤）・1=巡回のみ（緑）・2=1回（青）・3=2回以上（白）
+    function pinRank(p) {
+      var n = Number(p.todayUploads) || 0;
+      if (n >= 2) return 3;
+      if (n === 1) return 2;
+      return Number(p.patrolNow) > 0 ? 1 : 0;
     }
 
     // v2.6 選択中のピンは、中の色（赤・青・白）はそのままで、大きく・黄色の太い縁にする。
     function pinIcon(p) {
-      var s = pinStyle(p.todayUploads), sel = p.id === selectedId;
+      var s = pinStyle(p.todayUploads, p.patrolNow), sel = p.id === selectedId;
       return {
         path: google.maps.SymbolPath.CIRCLE,
         scale: sel ? 14 : (p.status === 'doing' ? 12 : 9),
@@ -1058,7 +1095,7 @@
       var p = pinsData.filter(function (x) { return x.id === id; })[0];
       if (!p) return;
       var rows = '';
-      rows += '<div class="detail-row">本日の作業: <b id="todayCount">' + (Number(p.todayUploads) || 0) + '</b> 回</div>';
+      rows += '<div class="detail-row">今回の作業: <b id="todayCount">' + (Number(p.todayUploads) || 0) + '</b> 回・巡回: <b id="patrolCount">' + (Number(p.patrolNow) || 0) + '</b> 回</div>';
       if (p.orderStatus) rows += '<div class="detail-row">受注ステータス: <b>' + esc(p.orderStatus) + '</b>' + (isPreOrder(p) ? '（受注前）' : '') + '</div>';
       if (p.address) rows += '<div class="detail-row">所在地: ' + esc(p.address) + '</div>';
       if (p.locCheck === '要確認') rows += '<div class="detail-row" style="color:#FACC15">位置が見つかっていません。「位置を修正」で正しい場所に動かしてください。</div>';
@@ -1077,7 +1114,15 @@
       // v2: 先頭は「作業写真を添付」。作業開始・完了・戻すのボタンは出さない（サーバー関数は残してある）。
       var main = '<label class="photoBtn" id="photoBtn">📷 作業写真を添付'
         + '<input id="photoInput" type="file" accept="image/*" multiple></label>'
-        + '<div id="photoMsg"></div>';
+        + '<div id="photoMsg"></div>'
+        // 2026-12-22 巡回（スキップ）: 除雪はしなかったが見回った記録。写真（任意）と備考（伝達事項）。
+        + '<button type="button" class="patrolBtn" id="patrolBtn">🚶 巡回対応（スキップ）</button>'
+        + '<div id="patrolBox" style="display:none">'
+        + '<textarea id="patrolNote" maxlength="500" placeholder="備考（伝達事項） 例: 車両あり※出入りに問題なし"></textarea>'
+        + '<label class="pt-photo" id="patrolPhotoLbl">📷 写真を撮る・選ぶ（任意）<input id="patrolInput" type="file" accept="image/*" multiple></label>'
+        + '<button type="button" class="pt-go" id="patrolGo">巡回を記録する</button>'
+        + '<div id="patrolMsg"></div>'
+        + '</div>';
       var actions = '';
       actions += '<button class="b-move" id="act_move">位置を修正</button>';
       actions += '<button class="b-edit" id="act_edit">情報を編集</button>';
@@ -1140,6 +1185,53 @@
         uploadPhotos(p.id, files, input);
       };
       dropTarget($('photoBtn'), function (files) { uploadPhotos(p.id, files, $('photoInput')); });
+      $('patrolBtn').onclick = function () {
+        var open = $('patrolBox').style.display === 'none';
+        $('patrolBox').style.display = open ? '' : 'none';
+        if (open) $('patrolNote').focus();
+      };
+      $('patrolNote').oninput = function () { if ($('patrolMsg').className === 'err') $('patrolMsg').textContent = ''; };
+      $('patrolInput').onchange = function () {
+        var n = (this.files || []).length;
+        if ($('patrolMsg').className === 'err') $('patrolMsg').textContent = '';
+        $('patrolPhotoLbl').firstChild.nodeValue = n ? '📷 写真 ' + n + '枚を選びました（選び直す）' : '📷 写真を撮る・選ぶ（任意）';
+      };
+      $('patrolGo').onclick = function () { recordPatrol(p.id); };
+    }
+
+    // 巡回の記録: 写真（任意・作業写真と同じく縮めて送る）と備考を1回の呼び出しで送る。
+    function recordPatrol(pinId) {
+      var btn = $('patrolGo'), msg = $('patrolMsg'), input = $('patrolInput');
+      var note = $('patrolNote').value.trim();
+      var files = Array.prototype.slice.call(input.files || []);
+      function say(t, isErr) { if ($('patrolMsg') === msg) { msg.textContent = t; msg.className = isErr ? 'err' : ''; } }
+      if (!note && !files.length) { say('備考を入れるか、写真を選んでください', true); return; }
+      btn.disabled = true;
+      say('記録しています…' + (files.length ? '（写真' + files.length + '枚）' : ''), false);
+      var chain = Promise.resolve([]);
+      files.forEach(function (f) {
+        chain = chain.then(function (acc) {
+          return compressImage(f, 1600, 0.8).then(function (u) { acc.push(u); return acc; });
+        });
+      });
+      chain.then(function (urls) {
+        return api('uploadPatrol', pinId, urls, note);
+      }).then(function (r) {
+        pinsData.forEach(function (x) {
+          if (x.id === r.pinId) { x.patrolNow = r.patrolNow; x.lastPatrolAt = r.lastPatrolAt; }
+        });
+        if (!moveState) renderPins();
+        if ($('patrolMsg') === msg) {
+          say('巡回を記録しました（今回' + r.patrolNow + '回目）', false);
+          $('patrolNote').value = ''; input.value = '';
+          $('patrolPhotoLbl').firstChild.nodeValue = '📷 写真を撮る・選ぶ（任意）';
+          if ($('patrolCount')) $('patrolCount').textContent = r.patrolNow;
+          loadPhotoList(pinId);
+        }
+        toast('巡回を記録しました');
+      }).catch(function (e) {
+        say('記録できませんでした: ' + (e && e.message ? e.message : e), true);
+      }).then(function () { btn.disabled = false; });
     }
 
     // 作業写真の送信: 画面で長辺1600px・JPEG 0.8に縮めてから1回の呼び出しで送る（複数枚でも1回）。
@@ -1162,9 +1254,9 @@
           if (x.id === r.pinId) { x.todayUploads = r.todayUploads; x.lastPhotoAt = r.lastPhotoAt; }
         });
         if (!moveState) renderPins();
-        say('アップロードしました（本日' + r.todayUploads + '回目）', false);
+        say('アップロードしました（今回' + r.todayUploads + '回目）', false);
         if ($('todayCount') && $('photoMsg') === msg) $('todayCount').textContent = r.todayUploads;
-        toast('アップロードしました（本日' + r.todayUploads + '回目）');
+        toast('アップロードしました（今回' + r.todayUploads + '回目）');
         if ($('photoMsg') === msg) loadPhotoList(pinId);
       }).catch(function (e) {
         say('アップロードできませんでした: ' + (e && e.message ? e.message : e), true);
@@ -1316,19 +1408,20 @@
     // 今日の写真がまだのもの（赤）→1回（青）→2回以上（白）の順、同じ色の中はエリア→名前の順。タップでそのピンへ。
     function openList() {
       var rows = pinsData.filter(isVisible).slice().sort(function (a, b) {
-        var ca = Math.min(Number(a.todayUploads) || 0, 2), cb = Math.min(Number(b.todayUploads) || 0, 2);
+        var ca = pinRank(a), cb = pinRank(b);
         if (ca !== cb) return ca - cb;
         var aa = String(a.area || ''), ab = String(b.area || '');
         if (aa !== ab) return aa < ab ? -1 : 1;
         return String(a.name) < String(b.name) ? -1 : String(a.name) > String(b.name) ? 1 : 0;
       });
-      var cnt = [0, 0, 0];
-      rows.forEach(function (p) { cnt[Math.min(Number(p.todayUploads) || 0, 2)]++; });
+      var cnt = [0, 0, 0, 0];
+      rows.forEach(function (p) { cnt[pinRank(p)]++; });
       var html = '<h2>除雪リスト</h2>'
-        + '<div class="list-meta">' + rows.length + '件（' + (areaFilter ? esc(areaFilter) : '全エリア') + '）・まだ ' + cnt[0] + '・1回済み ' + cnt[1] + '・2回済み ' + cnt[2] + '</div>';
+        + '<div class="list-meta">' + rows.length + '件（' + (areaFilter ? esc(areaFilter) : '全エリア') + '）・まだ ' + cnt[0] + '・巡回のみ ' + cnt[1] + '・1回済み ' + cnt[2] + '・2回済み ' + cnt[3] + '</div>'
+        + '<button type="button" class="recBtn" id="recBtn">📋 物件ごとの作業・巡回の記録</button>';
       if (!rows.length) html += '<div class="ph-none">表示中のピンがありません</div>';
       html += rows.map(function (p) {
-        var s = pinStyle(p.todayUploads);
+        var s = pinStyle(p.todayUploads, p.patrolNow);
         return '<button type="button" class="list-row' + (isPreOrder(p) ? ' pre' : '') + '" data-id="' + esc(p.id) + '">'
           + '<span class="dot" style="background:' + s.fill + ';border:2px solid ' + s.stroke + '"></span>'
           + '<span class="tx"><span class="nm">' + esc(p.name) + '</span>'
@@ -1336,6 +1429,7 @@
           + '<span class="ar">' + esc(p.area || '') + '</span></button>';
       }).join('');
       openSheet(html);
+      $('recBtn').onclick = function () { openRecords(30); };
       Array.prototype.forEach.call($('sheetInner').querySelectorAll('.list-row'), function (b) {
         b.onclick = function () {
           var id = b.getAttribute('data-id');
@@ -1346,6 +1440,38 @@
           openDetail(id);
         };
       });
+    }
+
+    // 2026-12-22 物件ごとの作業・巡回の記録（直近 days 日・新しい記録のある物件から）。物件名を押すとそのピンへ。
+    function openRecords(days) {
+      loading(true);
+      api('getWorkRecords', days).then(function (r) {
+        var groups = (r && r.groups) || [];
+        var html = '<h2>作業・巡回の記録</h2><div class="meta">物件ごと・直近' + esc(r && r.days) + '日（新しい順）</div>';
+        if (!groups.length) html += '<div class="sumempty">まだ記録がありません</div>';
+        html += groups.map(function (g) {
+          var items = g.items.map(function (it) {
+            var links = (it.urls || []).filter(function (x) { return /^https:\/\//.test(x); }).map(function (x, i) {
+              return '<a href="' + esc(x) + '" target="_blank" rel="noopener">写真' + (i + 1) + '</a>';
+            }).join('');
+            return '<div class="ri">' + esc(it.at) + '　<b class="' + (it.kind === '巡回' ? 'p' : 'w') + '">' + esc(it.kind) + '</b>　' + esc(it.who) + links + '</div>'
+              + (it.note ? '<div class="rnote">備考: ' + esc(it.note) + '</div>' : '');
+          }).join('');
+          return '<div class="rec-card"><button type="button" class="list-row" data-id="' + esc(g.pinId) + '" style="padding:0;border:0;background:none">'
+            + '<span class="rn">' + esc(g.name) + '</span><span class="ra">' + esc(g.area || '') + '</span></button>' + items + '</div>';
+        }).join('');
+        openSheet(html);
+        Array.prototype.forEach.call($('sheetInner').querySelectorAll('.list-row'), function (b) {
+          b.onclick = function () {
+            var p = pinsData.filter(function (x) { return x.id === b.getAttribute('data-id'); })[0];
+            if (!p) { toast('このピンは地図に出ていません'); return; }
+            map.panTo({ lat: p.lat, lng: p.lng });
+            if (map.getZoom() < 17) map.setZoom(17);
+            openDetail(p.id);
+          };
+        });
+      }).catch(function (e) { toast('エラー: ' + e.message); })
+        .then(function () { loading(false); });
     }
 
     // 詳細パネルの「今日の写真」（新しい順）と「過去の写真」（直近10件）
@@ -1360,10 +1486,19 @@
           }).join('');
           return '<div class="ph-row">' + (u.round ? '<b>' + u.round + '回目</b>　' : '') + esc(when) + '　' + esc(u.name) + links + '</div>';
         }
-        var html = '<div class="ph-h">今日の写真</div>';
-        html += (r.today && r.today.length) ? r.today.map(function (u) { return line(u, false); }).join('') : '<div class="ph-none">まだありません</div>';
+        var html = '<div class="ph-h">今回の写真（前回の作業終了から後）</div>';
+        html += (r.today && r.today.length) ? r.today.map(function (u) { return line(u, true); }).join('') : '<div class="ph-none">まだありません</div>';
         if (r.past && r.past.length) {
           html += '<div class="ph-h">過去の写真</div>' + r.past.map(function (u) { return line(u, true); }).join('');
+        }
+        // 巡回（スキップ）の記録と備考
+        function pline(u) {
+          return line(u, true) + (u.note ? '<div class="ph-note">備考: ' + esc(u.note) + '</div>' : '');
+        }
+        if ((r.patrolToday && r.patrolToday.length) || (r.patrolPast && r.patrolPast.length)) {
+          html += '<div class="ph-h">今回の巡回</div>';
+          html += (r.patrolToday && r.patrolToday.length) ? r.patrolToday.map(pline).join('') : '<div class="ph-none">まだありません</div>';
+          if (r.patrolPast && r.patrolPast.length) html += '<div class="ph-h">過去の巡回</div>' + r.patrolPast.map(pline).join('');
         }
         box.innerHTML = html;
       }).catch(function (e) {
@@ -1482,6 +1617,9 @@
       };
       $('s_end').onclick = function () {
         var btn = this;
+        // 2026-12-22: 作業終了でピンの色が全部赤に戻るので、誤操作を防ぐために2回確かめる。
+        if (!confirm(L.sessionEnd + 'すると、すべてのピンの色が赤（未アップロード）に戻り、この回の作業ログを LINE に送ります。よろしいですか？')) return;
+        if (!confirm('本当に' + L.sessionEnd + 'しますか？\nピンの色は元に戻せません（写真は消えません）。')) return;
         var file = $('s_photo').files[0];
         var note = $('s_note').value.trim();
         btn.disabled = true;
@@ -1492,7 +1630,14 @@
           return api('endSession', currentOperator, dataUrl, note);
         }).then(function (st) {
           currentSession = st.current; sessionsData = st.sessions || [];
-          updateSessionUI(); closeSheet(); toast(L.sessionEnd + 'しました');
+          // ピンの色はここでリセット（次の更新を待たずに全部赤へ）
+          pinsData.forEach(function (x) { x.todayUploads = 0; x.patrolNow = 0; });
+          saveLocalPins(pinsData); snapHash = '';
+          if (!moveState) renderPins();
+          // 2026-12-22: 作業ログを LINE に送った結果も知らせる（送れなくても作業終了はできている）
+          var ln = st.line || {};
+          updateSessionUI(); closeSheet(); toast(L.sessionEnd + 'しました（ピンの色をリセットしました）' + (ln.sent ? '・LINE に送りました' : ''));
+          if (ln.error) alert(L.sessionEnd + 'はできました。\nただし作業ログを LINE に送れませんでした。\n\n' + ln.error);
         }).catch(function (e) { toast('エラー: ' + e.message); btn.disabled = false; btn.textContent = L.sessionEnd + 'する'; })
           .then(function () { loading(false); });
       };
