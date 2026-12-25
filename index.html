@@ -86,6 +86,8 @@
       border: 1px solid var(--line); border-radius: 10px; padding: 9px 13px; cursor: pointer; }
     .chip:active { background: rgba(255,255,255,.12); }
     .chip.on { color: #0A0C10; background: var(--brand-grad); }
+    /* 2026-12-23 作業終了ボタン（開始ボタンは出さない。開始していなくても終えられる） */
+    .chip.end { color: #1A0808; background: linear-gradient(135deg, #FCA5A5, #F87171); border-color: transparent; }
 
     .fold { display: none; flex: 0 0 auto; width: 34px; height: 34px; border-radius: 10px; cursor: pointer;
       font-size: 12px; color: #B6C2D2; background: rgba(255,255,255,.05); border: 1px solid var(--line); }
@@ -376,6 +378,7 @@
       <button id="btnSession">開始</button>
       <div class="sess-info"><span id="sessDot"></span><span id="sessionInfo">待機中</span></div>
       <div class="sess-tools">
+        <button id="btnEnd" class="chip end">作業終了</button>
         <button id="btnList" class="chip">リスト</button>
         <button id="btnMembers" class="chip">メンバー</button>
         <button id="btnOrdered" class="chip">受注済みだけ</button>
@@ -1002,6 +1005,7 @@
     function updateSessionUI() {
       var btn = $('btnSession'), info = $('sessionInfo');
       var active = !!currentSession;
+      $('btnEnd').textContent = L.sessionEnd;
       $('sessionbar').classList.toggle('active', active);
       if (active) {
         btn.textContent = L.sessionEnd;
@@ -1599,7 +1603,8 @@
       if (!currentOperator) { toast('上部で' + L.operator + 'を選んでください'); return; }
       var html = ''
         + '<h2>' + esc(L.sessionEnd) + '</h2>'
-        + '<div class="meta">開始: ' + esc(currentSession.startAt) + '（' + elapsedText(currentSession.startMs) + ' 経過）</div>'
+        + (currentSession ? '<div class="meta">開始: ' + esc(currentSession.startAt) + '（' + elapsedText(currentSession.startMs) + ' 経過）</div>'
+          : '<div class="meta">前回の' + esc(L.sessionEnd) + 'から今までの作業・巡回をまとめて LINE に送ります</div>')
         + '<div class="field2"><label>終了写真（任意）</label><input id="s_photo" type="file" accept="image/*"><img id="s_prev" class="photo-preview"></div>'
         + '<div class="field2"><label>備考（任意）</label><textarea id="s_note"></textarea></div>'
         + '<div class="actions">'
@@ -1694,6 +1699,7 @@
 
     $('mvOk').onclick = confirmMove;
     $('mvCancel').onclick = exitMoveMode;
+    $('btnEnd').onclick = function () { openSessionEnd(); };
     $('btnSession').onclick = function () {
       if (currentSession) openSessionEnd(); else openSessionStart();
     };
